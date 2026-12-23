@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shopping Cart — NOVAMART</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body>
+  <div id="header-mount"></div>
+
+  <main class="container" style="padding:28px 24px 64px;">
+    <div style="margin-bottom:24px;">
+      <div class="kicker">Your Selection</div>
+      <h1 class="section-title">Shopping Cart</h1>
+    </div>
+
+    <div id="cart-mount"></div>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script>
+    function renderCart(cart) {
+      window.NM.cart = cart;
+      syncNavBadges();
+      const mount = document.getElementById('cart-mount');
+      if (!cart.items || !cart.items.length) {
+        mount.innerHTML = `<div class="card empty-state"><h3>Your cart is empty</h3><p style="margin-bottom:18px;">Explore our curated collection and add your favorites.</p><a href="/products.html" class="btn btn-violet btn-lg">Start Shopping →</a></div>`;
+        return;
+      }
+
+      const itemsHtml = cart.items.map((it) => `
+        <div style="display:grid;grid-template-columns:84px 1fr auto;gap:16px;padding:16px 0;border-bottom:1px solid var(--border);align-items:center;">
+          <a href="/product-details.html?slug=${encodeURIComponent(it.slug)}"><img src="${esc(mediaUrl(it.image_url))}" alt="${esc(it.name)}" style="width:84px;height:84px;border-radius:12px;object-fit:cover;background:var(--surface);"></a>
+          <div>
+            <a href="/product-details.html?slug=${encodeURIComponent(it.slug)}" style="font-weight:700;font-size:0.96rem;">${esc(it.name)}</a>
+            <div style="font-size:0.8rem;color:var(--text-muted);margin:3px 0 10px;">${esc(it.brand_name)} · Variant: <strong>${esc(it.variant)}</strong> · ${money(it.unit_price)} each</div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="qty-box">
+                <button type="button" onclick="updateQty(${it.id}, ${it.quantity - 1})">−</button>
+                <span>${it.quantity}</span>
+                <button type="button" onclick="updateQty(${it.id}, ${it.quantity + 1})">+</button>
+              </div>
+              <button type="button" onclick="removeItem(${it.id})" style="font-size:0.8rem;color:var(--danger);font-weight:600;">Remove</button>
+            </div>
+          </div>
+          <strong class="tabular" style="font-size:1.05rem;">${money(it.line_total)}</strong>
+        </div>
+      `).join('');
+
+      const rem = Math.max(0, Number(cart.free_shipping_threshold) - Number(cart.subtotal));
+      mount.innerHTML = `
+        <div style="display:grid;grid-template-columns:1.45fr 0.85fr;gap:28px;align-items:start;">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--border);margin-bottom:6px;">
+              <strong>Cart Items (${cart.item_count})</strong>
+              <a href="/products.html" style="font-size:0.84rem;color:var(--violet);font-weight:600;">+ Continue Shopping</a>
+            </div>
+            ${itemsHtml}
+          </div>
+          <aside class="card" style="position:sticky;top:96px;">
+            <h3 style="font-size:1.08rem;margin-bottom:14px;">Order Summary</h3>
+            <div class="alert ${rem === 0 ? 'alert-success' : 'alert-info'}" style="font-size:0.8rem;">
+              ${rem === 0 ? '✓ Complimentary express delivery unlocked!' : `Add ${money(rem)} more for free express shipping.`}
+            </div>
+            <form id="coupon-form" style="display:flex;gap:8px;margin-bottom:8px;">
+              <input type="text" id="coupon-input" class="input" placeholder="Coupon (NOVA10)" value="${esc(cart.coupon?.code || '')}" style="height:40px;text-transform:uppercase;">
+              <button type="submit" class="btn btn-outline btn-sm" style="height:40px;">Apply</button>
+            </form>
+            ${cart.coupon ? `<div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--success);margin-bottom:10px;"><span>✓ ${esc(cart.coupon.code)} active</span><button type="button" onclick="applyCoupon('')" style="text-decoration:underline;color:var(--danger);">Remove</button></div>` : `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:14px;">Try: NOVA10, SAVE500, TECH15</div>`}
+
+            <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:8px;font-size:0.9rem;">
+              <div style="display:flex;justify-content:space-between;"><span>Subtotal</span><span class="tabular">${money(cart.subtotal)}</span></div>
+              ${Number(cart.discount_amount) > 0 ? `<div style="display:flex;justify-content:space-between;color:var(--success);font-weight:600;"><span>Discount</span><span class="tabular">−${money(cart.discount_amount)}</span></div>` : ''}
+              <div style="display:flex;justify-content:space-between;"><span>Delivery</span><span class="tabular">${Number(cart.delivery_charge) === 0 ? 'Free' : money(cart.delivery_charge)}</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:1.18rem;font-weight:800;border-top:1px solid var(--border);padding-top:12px;margin-top:4px;"><span>Total</span><span class="tabular">${money(cart.total_amount)}</span></div>
+            </div>
+            <a href="/checkout.html" class="btn btn-violet btn-lg btn-block" style="margin-top:18px;">Proceed to Checkout →</a>
+          </aside>
+        </div>
+      `;
+
+      document.getElementById('coupon-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        applyCoupon(document.getElementById('coupon-input').value.trim());
+      });
+    }
+
+    async function updateQty(id, qty) {
+      try { const res = await api(`/api/cart/items/${id}/`, { method: 'PATCH', body: JSON.stringify({ quantity: qty }) }); renderCart(res.cart); }
+      catch (err) { toast(err.message, 'error'); }
+    }
+    async function removeItem(id) {
+      try { const res = await api(`/api/cart/items/${id}/remove/`, { method: 'DELETE' }); renderCart(res.cart); toast('Removed from cart.'); }
+      catch (err) { toast(err.message, 'error'); }
+    }
+    async function applyCoupon(code) {
+      try { const res = await api('/api/cart/coupon/', { method: 'POST', body: JSON.stringify({ code }) }); renderCart(res.cart); toast(res.message, 'success'); }
+      catch (err) { toast(err.message, 'error'); }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initNovaShell('cart');
+      if (!window.NM.user) {
+        document.getElementById('cart-mount').innerHTML = `
+          <div class="card empty-state" style="max-width:560px;margin:0 auto;padding:52px 28px;">
+            <h3>Sign in to use your Shopping Cart</h3>
+            <p style="margin-bottom:20px;">Please sign in or create an account to add products, apply coupons, and complete checkout.</p>
+            <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+              <a href="/login.html?next=/cart.html" class="btn btn-violet btn-lg">Sign In →</a>
+              <a href="/register.html" class="btn btn-outline btn-lg">Create Account</a>
+            </div>
+          </div>
+        `;
+        return;
+      }
+      renderCart(window.NM.cart);
+    });
+  </script>
+</body>
+</html>

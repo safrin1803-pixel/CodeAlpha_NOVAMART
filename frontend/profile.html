@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Profile — NOVAMART</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body>
+  <div id="header-mount"></div>
+
+  <main class="container" style="padding:28px 24px 64px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:24px;">
+      <div><div class="kicker">My Account</div><h1 class="section-title">My Profile &amp; Addresses</h1></div>
+      <div style="display:flex;gap:10px;">
+        <a href="/orders.html" class="btn btn-outline btn-sm">My Orders</a>
+        <a href="/wishlist.html" class="btn btn-outline btn-sm">Wishlist</a>
+        <button type="button" class="btn btn-danger btn-sm" id="logout-btn">Sign Out</button>
+      </div>
+    </div>
+
+    <div class="grid-2" style="gap:24px;align-items:start;">
+      <div style="display:flex;flex-direction:column;gap:20px;">
+        <div class="card">
+          <h3 style="margin-bottom:16px;">Account Details</h3>
+          <form id="profile-form">
+            <div class="grid-2">
+              <div class="form-group"><label>First Name</label><input id="pf-first" class="input"></div>
+              <div class="form-group"><label>Last Name</label><input id="pf-last" class="input"></div>
+            </div>
+            <div class="form-group"><label>Email</label><input id="pf-email" class="input" disabled style="background:var(--surface);"></div>
+            <div class="form-group"><label>Phone</label><input id="pf-phone" class="input"></div>
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3>Notifications</h3>
+            <button type="button" onclick="markRead()" style="font-size:0.78rem;color:var(--violet);font-weight:600;">Mark all read</button>
+          </div>
+          <div id="notif-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+          <h3>Saved Addresses</h3>
+          <button type="button" class="btn btn-violet btn-sm" onclick="document.getElementById('addr-form-wrap').classList.toggle('hidden')">+ Add Address</button>
+        </div>
+        <div id="addr-form-wrap" class="hidden" style="background:var(--surface);padding:16px;border-radius:12px;margin-bottom:16px;">
+          <form id="addr-form">
+            <div class="grid-2">
+              <div class="form-group"><label>Full Name</label><input id="ad-name" class="input" required></div>
+              <div class="form-group"><label>Phone</label><input id="ad-phone" class="input" required></div>
+            </div>
+            <div class="form-group"><label>Street Address</label><input id="ad-street" class="input" required></div>
+            <div class="grid-3">
+              <div class="form-group"><label>City</label><input id="ad-city" class="input" required></div>
+              <div class="form-group"><label>State</label><input id="ad-state" class="input" required></div>
+              <div class="form-group"><label>Postal Code</label><input id="ad-zip" class="input" required></div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Save Address</button>
+          </form>
+        </div>
+        <div id="addr-list"></div>
+      </div>
+    </div>
+
+    <section class="section" style="padding-bottom:0;">
+      <div class="section-head"><div><div class="kicker">Browsing History</div><h2 class="section-title">Recently Viewed</h2></div></div>
+      <div class="product-grid" id="recent-grid"></div>
+    </section>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script>
+    async function loadAddresses() {
+      const res = await api('/api/addresses/');
+      const list = Array.isArray(res) ? res : (res.results || []);
+      document.getElementById('addr-list').innerHTML = list.length
+        ? list.map((a) => `
+          <div style="padding:14px;border:1px solid var(--border);border-radius:12px;margin-bottom:10px;display:flex;justify-content:space-between;gap:12px;">
+            <div style="font-size:0.86rem;">
+              <strong>${esc(a.full_name)}</strong> ${a.is_default ? '<span class="tag tag-stock" style="margin-left:6px;">Default</span>' : ''}<br>
+              ${esc(a.street_address)} ${esc(a.apartment)}, ${esc(a.city)}, ${esc(a.state)} ${esc(a.postal_code)}<br>
+              <span style="color:var(--text-muted);">${esc(a.phone)}</span>
+            </div>
+            <button type="button" onclick="deleteAddr(${a.id})" style="color:var(--danger);font-size:0.8rem;font-weight:600;height:fit-content;">Delete</button>
+          </div>
+        `).join('')
+        : `<p style="color:var(--text-muted);font-size:0.88rem;">No saved addresses yet.</p>`;
+    }
+
+    async function deleteAddr(id) {
+      try { await api(`/api/addresses/${id}/`, { method: 'DELETE' }); toast('Address removed.'); loadAddresses(); }
+      catch (err) { toast(err.message, 'error'); }
+    }
+
+    async function loadNotifs() {
+      const res = await api('/api/notifications/');
+      const list = res.notifications || [];
+      document.getElementById('notif-list').innerHTML = list.length
+        ? list.map((n) => `
+          <div style="padding:10px 12px;border-radius:10px;background:${n.is_read ? 'transparent' : 'var(--surface-alt)'};margin-bottom:8px;border:1px solid var(--border);">
+            <strong style="font-size:0.86rem;">${esc(n.title)}</strong>
+            <div style="font-size:0.82rem;color:var(--text-secondary);">${esc(n.message)}</div>
+            <small style="font-size:0.72rem;color:var(--text-muted);">${fmtDate(n.created_at)}</small>
+          </div>
+        `).join('')
+        : `<p style="color:var(--text-muted);font-size:0.86rem;">No notifications.</p>`;
+    }
+
+    async function markRead() {
+      await api('/api/notifications/read/', { method: 'POST' });
+      loadNotifs();
+      toast('Notifications marked read.');
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initNovaShell('');
+      if (!window.NM.user) { window.location.href = '/login.html?next=/profile.html'; return; }
+
+      const u = window.NM.user;
+      document.getElementById('pf-first').value = u.first_name || '';
+      document.getElementById('pf-last').value = u.last_name || '';
+      document.getElementById('pf-email').value = u.email || '';
+      document.getElementById('pf-phone').value = u.profile?.phone || '';
+
+      document.getElementById('profile-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const r = await api('/api/auth/profile/', {
+            method: 'PATCH',
+            body: JSON.stringify({ first_name: document.getElementById('pf-first').value, last_name: document.getElementById('pf-last').value, phone: document.getElementById('pf-phone').value }),
+          });
+          window.NM.user = r.user; renderUserSlot(); toast(r.message, 'success');
+        } catch (err) { toast(err.message, 'error'); }
+      });
+
+      document.getElementById('addr-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api('/api/addresses/', {
+            method: 'POST',
+            body: JSON.stringify({
+              full_name: document.getElementById('ad-name').value,
+              phone: document.getElementById('ad-phone').value,
+              street_address: document.getElementById('ad-street').value,
+              city: document.getElementById('ad-city').value,
+              state: document.getElementById('ad-state').value,
+              postal_code: document.getElementById('ad-zip').value,
+            }),
+          });
+          document.getElementById('addr-form').reset();
+          document.getElementById('addr-form-wrap').classList.add('hidden');
+          toast('Address saved!', 'success');
+          loadAddresses();
+        } catch (err) { toast(err.message, 'error'); }
+      });
+
+      document.getElementById('logout-btn').addEventListener('click', async () => {
+        await api('/api/auth/logout/', { method: 'POST' });
+        window.location.href = '/index.html';
+      });
+
+      loadAddresses();
+      loadNotifs();
+      const rec = await api('/api/recommendations/');
+      document.getElementById('recent-grid').innerHTML = ((rec.recently_viewed?.length ? rec.recently_viewed : rec.recommended) || []).slice(0, 4).map(buildProductCard).join('');
+      initIcons();
+    });
+  </script>
+</body>
+</html>

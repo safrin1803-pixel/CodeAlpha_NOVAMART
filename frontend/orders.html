@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Orders — NOVAMART</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body>
+  <div id="header-mount"></div>
+
+  <main class="container" style="padding:28px 24px 64px;">
+    <div style="margin-bottom:24px;">
+      <div class="kicker">Tracking &amp; History</div>
+      <h1 class="section-title">My Orders</h1>
+    </div>
+    <div id="orders-mount"></div>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script>
+    function timelineHtml(status) {
+      if (['cancelled', 'returned', 'cancellation_requested', 'return_requested'].includes(status)) return '';
+      const steps = ['confirmed', 'processing', 'shipped', 'delivered'];
+      const labels = ['Confirmed', 'Processing', 'Shipped', 'Delivered'];
+      const idx = steps.indexOf(status);
+      return `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 10px;">
+        ${labels.map((l, i) => `<div style="border-top:3px solid ${i <= idx ? 'var(--violet)' : 'var(--border)'};padding-top:6px;font-size:0.74rem;font-weight:700;color:${i <= idx ? 'var(--violet)' : 'var(--text-muted)'};text-align:center;">${l}</div>`).join('')}
+      </div>`;
+    }
+
+    async function loadOrders() {
+      const mount = document.getElementById('orders-mount');
+      if (!window.NM.user) {
+        mount.innerHTML = `<div class="card empty-state"><h3>Sign in to view your orders</h3><a href="/login.html?next=/orders.html" class="btn btn-violet" style="margin-top:14px;">Sign In →</a></div>`;
+        return;
+      }
+      const res = await api('/api/orders/');
+      const orders = res.orders || [];
+      if (!orders.length) {
+        mount.innerHTML = `<div class="card empty-state"><h3>No orders placed yet</h3><a href="/products.html" class="btn btn-primary" style="margin-top:14px;">Shop Now</a></div>`;
+        return;
+      }
+
+      mount.innerHTML = orders.map((o) => `
+        <article class="card" style="margin-bottom:18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+            <div>
+              <strong style="font-size:1.02rem;">${esc(o.order_number)}</strong>
+              <span style="font-size:0.8rem;color:var(--text-muted);margin-left:10px;">${fmtDate(o.created_at)} · Tracking: <code>${esc(o.tracking_number)}</code></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span class="status status-${esc(o.status)}">${esc(o.status_display)}</span>
+              <strong class="tabular" style="font-size:1.08rem;">${money(o.total_amount)}</strong>
+            </div>
+          </div>
+          ${timelineHtml(o.status)}
+          <div style="margin-top:8px;">
+            ${(o.items || []).map((i) => `
+              <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);">
+                <img src="${esc(mediaUrl(i.product_image))}" style="width:52px;height:52px;border-radius:8px;object-fit:cover;background:var(--surface);">
+                <div style="flex:1;"><strong style="font-size:0.9rem;">${esc(i.product_name)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${esc(i.variant)} · Qty ${i.quantity}</div></div>
+                <strong class="tabular">${money(i.line_total)}</strong>
+              </div>
+            `).join('')}
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:12px;font-size:0.82rem;color:var(--text-muted);">
+            <span>Ship to: <strong>${esc(o.shipping_city)}, ${esc(o.shipping_state)}</strong> · ${esc(o.payment_method_display)}</span>
+            <div style="display:flex;gap:8px;">
+              ${['pending', 'confirmed', 'processing'].includes(o.status) ? `<button class="btn btn-danger btn-sm" onclick="cancelOrd('${esc(o.order_number)}')">Cancel Order</button>` : ''}
+              ${o.status === 'delivered' ? `<button class="btn btn-outline btn-sm" onclick="returnOrd('${esc(o.order_number)}')">Request Return</button>` : ''}
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    async function cancelOrd(num) {
+      if (!confirm(`Cancel order ${num}?`)) return;
+      try { const r = await api(`/api/orders/${encodeURIComponent(num)}/cancel/`, { method: 'POST', body: JSON.stringify({ reason: 'Requested by customer' }) }); toast(r.message, 'success'); loadOrders(); }
+      catch (err) { toast(err.message, 'error'); }
+    }
+    async function returnOrd(num) {
+      const reason = prompt('Reason for return request:', 'Item did not meet expectations');
+      if (!reason) return;
+      try { const r = await api(`/api/orders/${encodeURIComponent(num)}/return/`, { method: 'POST', body: JSON.stringify({ reason }) }); toast(r.message, 'success'); loadOrders(); }
+      catch (err) { toast(err.message, 'error'); }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => { await initNovaShell('orders'); loadOrders(); });
+  </script>
+</body>
+</html>

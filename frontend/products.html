@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop All Products — NOVAMART</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body>
+  <div id="header-mount"></div>
+
+  <main class="container">
+    <div style="padding:28px 0 6px;">
+      <div class="kicker">Shop Collection</div>
+      <h1 class="section-title" id="catalog-heading">All Products</h1>
+    </div>
+
+    <div class="catalog-layout">
+      <!-- Filters Sidebar -->
+      <aside class="filters-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <strong style="font-size:0.95rem;">Filters</strong>
+          <button type="button" onclick="resetFilters()" style="font-size:0.78rem;color:var(--violet);font-weight:600;">Reset All</button>
+        </div>
+
+        <div class="filter-block">
+          <div class="filter-title">Search</div>
+          <input type="search" id="f-search" class="input" placeholder="Keyword..." style="height:38px;">
+        </div>
+
+        <div class="filter-block">
+          <div class="filter-title">Categories</div>
+          <div class="filter-list" id="f-categories"></div>
+        </div>
+
+        <div class="filter-block">
+          <div class="filter-title">Brands</div>
+          <div class="filter-list" id="f-brands"></div>
+        </div>
+
+        <div class="filter-block">
+          <div class="filter-title">Price Range (₹)</div>
+          <div class="grid-2" style="gap:8px;">
+            <input type="number" id="f-min" class="input" placeholder="Min" style="height:36px;">
+            <input type="number" id="f-max" class="input" placeholder="Max" style="height:36px;">
+          </div>
+          <button type="button" class="btn btn-outline btn-sm btn-block" style="margin-top:8px;" onclick="applyFilters(1)">Apply Price</button>
+        </div>
+
+        <div class="filter-block">
+          <div class="filter-title">Minimum Rating</div>
+          <select id="f-rating" class="input" style="height:38px;">
+            <option value="">Any rating</option>
+            <option value="4.5">4.5★ &amp; above</option>
+            <option value="4">4.0★ &amp; above</option>
+            <option value="3">3.0★ &amp; above</option>
+          </select>
+        </div>
+
+        <div class="filter-block">
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.86rem;cursor:pointer;margin-bottom:8px;">
+            <input type="checkbox" id="f-stock"> In Stock Only
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.86rem;cursor:pointer;">
+            <input type="checkbox" id="f-sale"> On Sale / Discounted
+          </label>
+        </div>
+      </aside>
+
+      <!-- Results Area -->
+      <section>
+        <div class="toolbar">
+          <span id="results-meta" style="font-size:0.88rem;color:var(--text-secondary);font-weight:500;">Loading catalog…</span>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <select id="f-sort" class="input" style="height:38px;width:auto;min-width:190px;">
+              <option value="featured">Sort: Featured</option>
+              <option value="bestsellers">Sort: Best Sellers</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+              <option value="rating">Top Rated</option>
+              <option value="newest">New Arrivals</option>
+              <option value="discount">Biggest Discount</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="product-grid product-grid-3" id="catalog-grid"></div>
+        <div class="pagination" id="catalog-pagination"></div>
+      </section>
+    </div>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script>
+    let state = { category: 'all', brand: '', search: '', min: '', max: '', rating: '', sort: 'featured', in_stock: false, on_sale: false, page: 1 };
+
+    function hydrateFromUrl() {
+      const p = new URLSearchParams(window.location.search);
+      state.category = p.get('category') || 'all';
+      state.brand = p.get('brand') || '';
+      state.search = p.get('search') || '';
+      state.min = p.get('min_price') || '';
+      state.max = p.get('max_price') || '';
+      state.rating = p.get('min_rating') || '';
+      state.sort = p.get('sort') || 'featured';
+      state.in_stock = p.get('in_stock') === '1';
+      state.on_sale = p.get('on_sale') === '1';
+      state.page = Number(p.get('page')) || 1;
+
+      document.getElementById('f-search').value = state.search;
+      document.getElementById('f-min').value = state.min;
+      document.getElementById('f-max').value = state.max;
+      document.getElementById('f-rating').value = state.rating;
+      document.getElementById('f-sort').value = state.sort;
+      document.getElementById('f-stock').checked = state.in_stock;
+      document.getElementById('f-sale').checked = state.on_sale;
+    }
+
+    async function loadFilterOptions() {
+      const [cRes, bRes] = await Promise.all([api('/api/categories/'), api('/api/brands/')]);
+      const catEl = document.getElementById('f-categories');
+      catEl.innerHTML = `<div class="filter-check ${state.category === 'all' ? 'active' : ''}" onclick="setCat('all')"><span>All Categories</span></div>` +
+        (cRes.categories || []).map((c) => `
+          <div class="filter-check ${state.category === c.slug ? 'active' : ''}" onclick="setCat('${esc(c.slug)}')">
+            <span>${esc(c.name)}</span><small style="color:var(--text-muted);">${c.product_count}</small>
+          </div>
+        `).join('');
+
+      const brandEl = document.getElementById('f-brands');
+      brandEl.innerHTML = `<div class="filter-check ${!state.brand ? 'active' : ''}" onclick="setBrand('')"><span>All Brands</span></div>` +
+        (bRes.brands || []).map((b) => `
+          <div class="filter-check ${state.brand === b.slug ? 'active' : ''}" onclick="setBrand('${esc(b.slug)}')">
+            <span>${esc(b.name)}</span><small style="color:var(--text-muted);">${b.product_count}</small>
+          </div>
+        `).join('');
+    }
+
+    function setCat(slug) { state.category = slug; applyFilters(1); }
+    function setBrand(slug) { state.brand = slug; applyFilters(1); }
+    function resetFilters() {
+      state = { category: 'all', brand: '', search: '', min: '', max: '', rating: '', sort: 'featured', in_stock: false, on_sale: false, page: 1 };
+      document.getElementById('f-search').value = '';
+      document.getElementById('f-min').value = '';
+      document.getElementById('f-max').value = '';
+      document.getElementById('f-rating').value = '';
+      document.getElementById('f-sort').value = 'featured';
+      document.getElementById('f-stock').checked = false;
+      document.getElementById('f-sale').checked = false;
+      applyFilters(1);
+    }
+
+    async function applyFilters(page = 1) {
+      state.page = page;
+      state.search = document.getElementById('f-search').value.trim();
+      state.min = document.getElementById('f-min').value.trim();
+      state.max = document.getElementById('f-max').value.trim();
+      state.rating = document.getElementById('f-rating').value;
+      state.sort = document.getElementById('f-sort').value;
+      state.in_stock = document.getElementById('f-stock').checked;
+      state.on_sale = document.getElementById('f-sale').checked;
+
+      const params = new URLSearchParams();
+      if (state.category && state.category !== 'all') params.set('category', state.category);
+      if (state.brand) params.set('brand', state.brand);
+      if (state.search) params.set('search', state.search);
+      if (state.min) params.set('min_price', state.min);
+      if (state.max) params.set('max_price', state.max);
+      if (state.rating) params.set('min_rating', state.rating);
+      if (state.sort) params.set('sort', state.sort);
+      if (state.in_stock) params.set('in_stock', '1');
+      if (state.on_sale) params.set('on_sale', '1');
+      params.set('page', String(page));
+      params.set('page_size', '9');
+
+      window.history.replaceState({}, '', `/products.html?${params.toString()}`);
+      loadFilterOptions();
+
+      const grid = document.getElementById('catalog-grid');
+      const heading = document.getElementById('catalog-heading');
+      heading.textContent = state.search
+        ? `Search: "${state.search}"`
+        : state.on_sale
+          ? 'Special Offers & Deals'
+          : state.category !== 'all'
+            ? state.category.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+            : 'All Products';
+
+      grid.innerHTML = Array(6).fill('<div class="skeleton" style="height:360px;"></div>').join('');
+      try {
+        const res = await api(`/api/products/?${params.toString()}`);
+        const items = res.results || [];
+        const total = res.count || 0;
+        document.getElementById('results-meta').textContent = `Showing ${items.length} of ${total} product${total === 1 ? '' : 's'}`;
+
+        if (!items.length) {
+          grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;background:#fff;border-radius:16px;border:1px solid var(--border);"><h3>No matching products</h3><p style="margin-bottom:16px;">Try broadening your search or clearing filters.</p><button class="btn btn-primary btn-sm" onclick="resetFilters()">Reset Filters</button></div>`;
+          document.getElementById('catalog-pagination').innerHTML = '';
+          return;
+        }
+        grid.innerHTML = items.map(buildProductCard).join('');
+        initIcons();
+
+        const totalPages = Math.ceil(total / 9);
+        const pag = document.getElementById('catalog-pagination');
+        if (totalPages <= 1) { pag.innerHTML = ''; return; }
+        let pHtml = `<button class="page-btn" ${page <= 1 ? 'disabled' : ''} onclick="applyFilters(${page - 1})">←</button>`;
+        for (let i = 1; i <= totalPages; i++) {
+          pHtml += `<button class="page-btn ${i === page ? 'active' : ''}" onclick="applyFilters(${i})">${i}</button>`;
+        }
+        pHtml += `<button class="page-btn" ${page >= totalPages ? 'disabled' : ''} onclick="applyFilters(${page + 1})">→</button>`;
+        pag.innerHTML = pHtml;
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initNovaShell('products');
+      hydrateFromUrl();
+      let st;
+      document.getElementById('f-search').addEventListener('input', () => { clearTimeout(st); st = setTimeout(() => applyFilters(1), 300); });
+      document.getElementById('f-rating').addEventListener('change', () => applyFilters(1));
+      document.getElementById('f-sort').addEventListener('change', () => applyFilters(1));
+      document.getElementById('f-stock').addEventListener('change', () => applyFilters(1));
+      document.getElementById('f-sale').addEventListener('change', () => applyFilters(1));
+      applyFilters(state.page);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Wishlist — NOVAMART</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body>
+  <div id="header-mount"></div>
+
+  <main class="container" style="padding:28px 24px 64px;">
+    <div style="margin-bottom:24px;">
+      <div class="kicker">Saved Favorites</div>
+      <h1 class="section-title">My Wishlist</h1>
+    </div>
+    <div id="wish-mount"></div>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script>
+    async function loadWishlist() {
+      const mount = document.getElementById('wish-mount');
+      if (!window.NM.user) {
+        mount.innerHTML = `<div class="card empty-state"><h3>Sign in to view your wishlist</h3><a href="/login.html?next=/wishlist.html" class="btn btn-violet" style="margin-top:14px;">Sign In →</a></div>`;
+        return;
+      }
+      const res = await api('/api/wishlist/');
+      const items = res.items || [];
+      window.NM.wishlistIds = new Set(items.map((i) => i.product.id));
+      syncNavBadges();
+
+      if (!items.length) {
+        mount.innerHTML = `<div class="card empty-state"><h3>Your wishlist is empty</h3><p style="margin-bottom:16px;">Tap the heart icon on any product to save it for later.</p><a href="/products.html" class="btn btn-primary">Explore Catalog</a></div>`;
+        return;
+      }
+      mount.innerHTML = `<div class="product-grid">${items.map((it) => {
+        const p = it.product;
+        return `
+          <article class="product-card">
+            <div class="p-media"><a href="/product-details.html?slug=${encodeURIComponent(p.slug)}"><img src="${esc(mediaUrl(p.image_url))}" alt="${esc(p.name)}"></a></div>
+            <div class="p-body">
+              <div class="p-meta-row"><span class="p-brand">${esc(p.brand_name)}</span><span class="p-rating"><span class="star">★</span> ${Number(p.rating).toFixed(1)}</span></div>
+              <a href="/product-details.html?slug=${encodeURIComponent(p.slug)}" class="p-title">${esc(p.name)}</a>
+              <div class="p-price-row tabular"><span class="p-price">${money(p.effective_price)}</span></div>
+              <div style="display:flex;gap:8px;margin-top:12px;">
+                <button type="button" class="btn btn-violet btn-sm" style="flex:1;" onclick="moveToCart(${p.id})" ${p.stock <= 0 ? 'disabled' : ''}>Move to Cart</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="removeWish(${p.id})">✕</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('')}</div>`;
+    }
+
+    async function moveToCart(pid) {
+      try { const r = await api(`/api/wishlist/${pid}/move-to-cart/`, { method: 'POST' }); window.NM.cart = r.cart; toast(r.message, 'success'); loadWishlist(); }
+      catch (err) { toast(err.message, 'error'); }
+    }
+    async function removeWish(pid) {
+      try { await api(`/api/wishlist/${pid}/remove/`, { method: 'DELETE' }); toast('Removed from wishlist.'); loadWishlist(); }
+      catch (err) { toast(err.message, 'error'); }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => { await initNovaShell(''); loadWishlist(); });
+  </script>
+</body>
+</html>

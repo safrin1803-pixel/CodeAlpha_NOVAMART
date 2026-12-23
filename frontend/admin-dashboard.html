@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Command Center — NOVAMART</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <div id="header-mount"></div>
+
+  <div id="admin-guard" class="container hidden" style="padding:72px 24px;">
+    <div class="card empty-state" style="max-width:520px;margin:0 auto;">
+      <h3>Administrator Access Required</h3>
+      <p style="margin-bottom:18px;">This dashboard is protected by role-based permissions. Please sign in with an administrator account.</p>
+      <a href="/login.html?next=/admin-dashboard.html" class="btn btn-violet">Admin Sign In →</a>
+    </div>
+  </div>
+
+  <div id="admin-shell" class="admin-shell hidden">
+    <aside class="admin-sidebar">
+      <div style="padding:8px 12px 18px;border-bottom:1px solid rgba(255,255,255,0.1);margin-bottom:8px;">
+        <div style="font-size:0.7rem;color:#C4B5FD;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;">Control Panel</div>
+        <strong style="color:#fff;font-size:1rem;">NOVAMART Admin</strong>
+      </div>
+      <button class="admin-nav-btn active" data-sec="overview"><i data-lucide="bar-chart-3" style="width:17px;"></i> Overview &amp; Analytics</button>
+      <button class="admin-nav-btn" data-sec="products"><i data-lucide="package" style="width:17px;"></i> Products</button>
+      <button class="admin-nav-btn" data-sec="orders"><i data-lucide="shopping-cart" style="width:17px;"></i> Orders</button>
+      <button class="admin-nav-btn" data-sec="customers"><i data-lucide="users" style="width:17px;"></i> Customers</button>
+      <button class="admin-nav-btn" data-sec="lowstock"><i data-lucide="alert-triangle" style="width:17px;"></i> Low-Stock Alerts</button>
+      <button class="admin-nav-btn" data-sec="coupons"><i data-lucide="ticket-percent" style="width:17px;"></i> Coupons &amp; Meta</button>
+    </aside>
+
+    <main class="admin-main">
+      <!-- OVERVIEW -->
+      <section id="sec-overview">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+          <div><div class="kicker">Store Overview</div><h1 class="section-title">Dashboard</h1></div>
+          <button class="btn btn-outline btn-sm" onclick="loadOverview()">Refresh Data</button>
+        </div>
+        <div class="kpi-grid" id="kpi-grid"></div>
+        <div class="charts-grid">
+          <div class="card"><h3 style="font-size:1rem;margin-bottom:14px;">Revenue Trend (Last 30 Days)</h3><div style="height:260px;"><canvas id="rev-chart"></canvas></div></div>
+          <div class="card"><h3 style="font-size:1rem;margin-bottom:14px;">Order Status Breakdown</h3><div style="height:260px;"><canvas id="status-chart"></canvas></div></div>
+        </div>
+        <div class="charts-grid">
+          <div class="card"><h3 style="font-size:1rem;margin-bottom:14px;">Category Revenue Performance</h3><div style="height:250px;"><canvas id="cat-chart"></canvas></div></div>
+          <div class="card">
+            <h3 style="font-size:1rem;margin-bottom:14px;">Top-Selling Products</h3>
+            <div class="table-wrap"><table class="data-table" id="top-prod-table"></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRODUCTS -->
+      <section id="sec-products" class="hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+          <div><div class="kicker">Inventory</div><h1 class="section-title">Products</h1></div>
+          <button class="btn btn-violet" onclick="openProductModal()">+ Add Product</button>
+        </div>
+        <div class="card table-wrap"><table class="data-table" id="admin-products-table"></table></div>
+      </section>
+
+      <!-- ORDERS -->
+      <section id="sec-orders" class="hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+          <div><div class="kicker">Fulfillment</div><h1 class="section-title">Order Management</h1></div>
+          <select id="ord-filter" class="input" style="width:auto;height:38px;" onchange="loadAdminOrders()">
+            <option value="all">All Statuses</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="processing">Processing</option>
+            <option value="shipped">Shipped</option>
+            <option value="delivered">Delivered</option>
+            <option value="cancellation_requested">Cancellation Requested</option>
+            <option value="return_requested">Return Requested</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div class="card table-wrap"><table class="data-table" id="admin-orders-table"></table></div>
+      </section>
+
+      <!-- CUSTOMERS -->
+      <section id="sec-customers" class="hidden">
+        <div style="margin-bottom:20px;"><div class="kicker">Accounts</div><h1 class="section-title">Registered Customers</h1></div>
+        <div class="card table-wrap"><table class="data-table" id="admin-customers-table"></table></div>
+      </section>
+
+      <!-- LOW STOCK -->
+      <section id="sec-lowstock" class="hidden">
+        <div style="margin-bottom:20px;"><div class="kicker">Inventory Intelligence</div><h1 class="section-title">Low-Stock &amp; Out-of-Stock Alerts</h1></div>
+        <div class="card table-wrap"><table class="data-table" id="admin-lowstock-table"></table></div>
+      </section>
+
+      <!-- COUPONS & META -->
+      <section id="sec-coupons" class="hidden">
+        <div style="margin-bottom:20px;"><div class="kicker">Promotions &amp; Taxonomy</div><h1 class="section-title">Coupons, Categories &amp; Brands</h1></div>
+        <div class="card" style="margin-bottom:20px;">
+          <h3 style="margin-bottom:12px;">Create Promotional Coupon</h3>
+          <form id="coupon-create-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end;">
+            <div><label style="font-size:0.75rem;font-weight:600;">Code</label><input id="cp-code" class="input" placeholder="MEGA20" required></div>
+            <div><label style="font-size:0.75rem;font-weight:600;">Type</label><select id="cp-type" class="input"><option value="percent">Percent (%)</option><option value="fixed">Fixed (₹)</option></select></div>
+            <div><label style="font-size:0.75rem;font-weight:600;">Value</label><input id="cp-val" type="number" class="input" required></div>
+            <div><label style="font-size:0.75rem;font-weight:600;">Min Purchase</label><input id="cp-min" type="number" class="input" value="0"></div>
+            <div><label style="font-size:0.75rem;font-weight:600;">Valid Days</label><input id="cp-days" type="number" class="input" value="30"></div>
+            <button type="submit" class="btn btn-violet">Create Coupon</button>
+          </form>
+        </div>
+        <div class="card table-wrap" style="margin-bottom:20px;"><table class="data-table" id="admin-coupons-table"></table></div>
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:10px;">Add Category</h3>
+            <form id="cat-create-form" style="display:flex;gap:8px;margin-bottom:12px;">
+              <input id="new-cat-name" class="input" placeholder="Category name" required style="height:38px;">
+              <button type="submit" class="btn btn-primary btn-sm">Add</button>
+            </form>
+            <div id="admin-cats-list" style="font-size:0.86rem;"></div>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:10px;">Add Brand</h3>
+            <form id="brand-create-form" style="display:flex;gap:8px;margin-bottom:12px;">
+              <input id="new-brand-name" class="input" placeholder="Brand name" required style="height:38px;">
+              <button type="submit" class="btn btn-primary btn-sm">Add</button>
+            </form>
+            <div id="admin-brands-list" style="font-size:0.86rem;"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add / Edit Product Modal -->
+  <div class="modal-backdrop" id="product-modal">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <h3 id="pm-title">Add Product</h3>
+        <button type="button" onclick="document.getElementById('product-modal').classList.remove('open')">✕</button>
+      </div>
+      <form id="product-form">
+        <input type="hidden" id="pm-id">
+        <div class="grid-2">
+          <div class="form-group"><label>Product Name</label><input id="pm-name" class="input" required></div>
+          <div class="form-group"><label>SKU</label><input id="pm-sku" class="input" placeholder="NM-NEW-001" required></div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group"><label>Category</label><select id="pm-cat" class="input" required></select></div>
+          <div class="form-group"><label>Brand</label><select id="pm-brand" class="input" required></select></div>
+        </div>
+        <div class="grid-3">
+          <div class="form-group"><label>Price (₹)</label><input id="pm-price" type="number" step="0.01" class="input" required></div>
+          <div class="form-group"><label>Discount (%)</label><input id="pm-disc" type="number" min="0" max="90" class="input" value="0"></div>
+          <div class="form-group"><label>Stock Qty</label><input id="pm-stock" type="number" min="0" class="input" value="10" required></div>
+        </div>
+        <div class="form-group"><label>Short Description</label><input id="pm-short" class="input" required></div>
+        <div class="form-group"><label>Full Description</label><textarea id="pm-desc" class="input" required></textarea></div>
+        <div class="grid-2">
+          <div class="form-group"><label>Upload Product Image</label><input id="pm-file" type="file" accept="image/*" class="input" style="padding:8px;"></div>
+          <div class="form-group"><label>Or Image URL</label><input id="pm-url" class="input" placeholder="/media/products/..."></div>
+        </div>
+        <div style="display:flex;gap:16px;margin-bottom:16px;font-size:0.86rem;">
+          <label><input type="checkbox" id="pm-feat"> Featured</label>
+          <label><input type="checkbox" id="pm-trend"> Trending</label>
+          <label><input type="checkbox" id="pm-new"> New Arrival</label>
+        </div>
+        <button type="submit" class="btn btn-violet btn-block">Save Product</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script>
+    let charts = {};
+    let adminCats = [], adminBrands = [], adminProds = [];
+
+    function switchSec(sec) {
+      document.querySelectorAll('.admin-nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.sec === sec));
+      ['overview', 'products', 'orders', 'customers', 'lowstock', 'coupons'].forEach((s) => {
+        document.getElementById(`sec-${s}`).classList.toggle('hidden', s !== sec);
+      });
+      if (sec === 'overview') loadOverview();
+      if (sec === 'products') loadAdminProducts();
+      if (sec === 'orders') loadAdminOrders();
+      if (sec === 'customers') loadAdminCustomers();
+      if (sec === 'lowstock') loadLowStock();
+      if (sec === 'coupons') loadCouponsAndMeta();
+    }
+
+    async function loadOverview() {
+      const res = await api('/api/admin/analytics/');
+      const k = res.kpis;
+      document.getElementById('kpi-grid').innerHTML = `
+        <div class="kpi-card"><small>Total Revenue</small><strong class="tabular">${money(k.total_revenue)}</strong></div>
+        <div class="kpi-card"><small>Total Orders</small><strong class="tabular">${k.total_orders}</strong></div>
+        <div class="kpi-card"><small>Pending Orders</small><strong class="tabular" style="color:var(--violet);">${k.pending_orders}</strong></div>
+        <div class="kpi-card"><small>Total Customers</small><strong class="tabular">${k.total_customers}</strong></div>
+        <div class="kpi-card"><small>Active Products</small><strong class="tabular">${k.total_products}</strong></div>
+        <div class="kpi-card"><small>Low-Stock Alerts</small><strong class="tabular" style="color:${k.low_stock_count > 0 ? 'var(--danger)' : 'var(--success)'};">${k.low_stock_count}</strong></div>
+      `;
+
+      document.getElementById('top-prod-table').innerHTML = `
+        <thead><tr><th>Product</th><th>Sold</th><th>Stock</th></tr></thead>
+        <tbody>${(res.top_products || []).map((p) => `<tr><td><strong>${esc(p.name)}</strong><div style="font-size:0.74rem;color:var(--text-muted);">${esc(p.category__name)}</div></td><td class="tabular">${p.sold_count}</td><td class="tabular">${p.stock}</td></tr>`).join('')}</tbody>
+      `;
+
+      if (window.Chart) {
+        Object.values(charts).forEach((c) => c.destroy());
+        charts.rev = new Chart(document.getElementById('rev-chart'), {
+          type: 'line',
+          data: {
+            labels: res.sales_trend.labels,
+            datasets: [{ label: 'Revenue (₹)', data: res.sales_trend.revenue, borderColor: '#6D28D9', backgroundColor: 'rgba(109,40,217,0.12)', tension: 0.35, fill: true }],
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
+        });
+        charts.status = new Chart(document.getElementById('status-chart'), {
+          type: 'doughnut',
+          data: {
+            labels: res.order_status_distribution.labels,
+            datasets: [{ data: res.order_status_distribution.values, backgroundColor: ['#6D28D9', '#0F172A', '#0EA5E9', '#059669', '#D97706', '#DC2626'] }],
+          },
+          options: { responsive: true, maintainAspectRatio: false },
+        });
+        charts.cat = new Chart(document.getElementById('cat-chart'), {
+          type: 'bar',
+          data: {
+            labels: res.category_performance.labels,
+            datasets: [{ label: 'Revenue (₹)', data: res.category_performance.values, backgroundColor: '#0F172A', borderRadius: 8 }],
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
+        });
+      }
+    }
+
+    async function ensureMeta() {
+      const [c, b] = await Promise.all([api('/api/categories/'), api('/api/brands/')]);
+      adminCats = c.categories || []; adminBrands = b.brands || [];
+      document.getElementById('pm-cat').innerHTML = adminCats.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+      document.getElementById('pm-brand').innerHTML = adminBrands.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+    }
+
+    async function loadAdminProducts() {
+      await ensureMeta();
+      const res = await api('/api/admin/products/');
+      adminProds = Array.isArray(res) ? res : (res.results || []);
+      document.getElementById('admin-products-table').innerHTML = `
+        <thead><tr><th>Product</th><th>SKU</th><th>Price</th><th>Disc</th><th>Stock</th><th>Actions</th></tr></thead>
+        <tbody>${adminProds.map((p) => `
+          <tr>
+            <td style="display:flex;align-items:center;gap:10px;"><img src="${esc(mediaUrl(p.image_url))}" style="width:42px;height:42px;border-radius:8px;object-fit:cover;background:var(--surface);"><div><strong>${esc(p.name)}</strong><div style="font-size:0.74rem;color:var(--text-muted);">${esc(p.category_name)} · ${esc(p.brand_name)}</div></div></td>
+            <td><code>${esc(p.sku)}</code></td>
+            <td class="tabular">${money(p.price)}</td>
+            <td>${p.discount_percent}%</td>
+            <td><span class="tag ${p.stock <= p.low_stock_threshold ? 'tag-low' : 'tag-stock'}">${p.stock}</span></td>
+            <td><button class="btn btn-outline btn-sm" onclick="openProductModal(${p.id})">Edit</button> <button class="btn btn-danger btn-sm" onclick="delProduct(${p.id})">Del</button></td>
+          </tr>
+        `).join('')}</tbody>
+      `;
+    }
+
+    async function openProductModal(id = null) {
+      await ensureMeta();
+      document.getElementById('product-form').reset();
+      document.getElementById('pm-id').value = id || '';
+      document.getElementById('pm-title').textContent = id ? 'Edit Product' : 'Add Product';
+      if (id) {
+        const p = adminProds.find((x) => x.id === id);
+        if (p) {
+          document.getElementById('pm-name').value = p.name;
+          document.getElementById('pm-sku').value = p.sku;
+          document.getElementById('pm-cat').value = p.category;
+          document.getElementById('pm-brand').value = p.brand;
+          document.getElementById('pm-price').value = p.price;
+          document.getElementById('pm-disc').value = p.discount_percent;
+          document.getElementById('pm-stock').value = p.stock;
+          document.getElementById('pm-short').value = p.short_description;
+          document.getElementById('pm-desc').value = p.description;
+          document.getElementById('pm-url').value = p.image_url;
+          document.getElementById('pm-feat').checked = p.is_featured;
+          document.getElementById('pm-trend').checked = p.is_trending;
+          document.getElementById('pm-new').checked = p.is_new_arrival;
+        }
+      }
+      document.getElementById('product-modal').classList.add('open');
+    }
+
+    async function delProduct(id) {
+      if (!confirm('Delete this product?')) return;
+      try { await api(`/api/admin/products/${id}/`, { method: 'DELETE' }); toast('Product deleted.', 'success'); loadAdminProducts(); }
+      catch (err) { toast(err.message, 'error'); }
+    }
+
+    async function loadAdminOrders() {
+      const st = document.getElementById('ord-filter').value;
+      const res = await api(`/api/admin/orders/?status=${encodeURIComponent(st)}`);
+      const statuses = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancellation_requested', 'cancelled', 'return_requested', 'returned'];
+      document.getElementById('admin-orders-table').innerHTML = `
+        <thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead>
+        <tbody>${(res.orders || []).map((o) => `
+          <tr>
+            <td><strong>${esc(o.order_number)}</strong><div style="font-size:0.74rem;color:var(--text-muted);">${fmtDate(o.created_at)}</div></td>
+            <td>${esc(o.customer_name)}<div style="font-size:0.74rem;color:var(--text-muted);">${esc(o.shipping_city)}</div></td>
+            <td class="tabular"><strong>${money(o.total_amount)}</strong></td>
+            <td style="font-size:0.78rem;">${esc(o.payment_method_display)}</td>
+            <td>
+              <select class="input" style="height:34px;font-size:0.8rem;min-width:150px;" onchange="updateOrdStatus('${esc(o.order_number)}', this.value)">
+                ${statuses.map((s) => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s.replace(/_/g, ' ')}</option>`).join('')}
+              </select>
+            </td>
+          </tr>
+        `).join('')}</tbody>
+      `;
+    }
+
+    async function updateOrdStatus(num, status) {
+      try { const r = await api(`/api/admin/orders/${encodeURIComponent(num)}/status/`, { method: 'PATCH', body: JSON.stringify({ status }) }); toast(r.message, 'success'); }
+      catch (err) { toast(err.message, 'error'); loadAdminOrders(); }
+    }
+
+    async function loadAdminCustomers() {
+      const res = await api('/api/admin/customers/');
+      document.getElementById('admin-customers-table').innerHTML = `
+        <thead><tr><th>Customer</th><th>Email</th><th>Orders</th><th>Total Spent</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>${(res.customers || []).map((c) => `
+          <tr>
+            <td><strong>${esc(c.full_name)}</strong></td>
+            <td>${esc(c.email)}</td>
+            <td class="tabular">${c.order_count}</td>
+            <td class="tabular">${money(c.total_spent)}</td>
+            <td><span class="tag ${c.is_active ? 'tag-stock' : 'tag-low'}">${c.is_active ? 'Active' : 'Disabled'}</span></td>
+            <td><button class="btn btn-outline btn-sm" onclick="toggleCust(${c.id})">${c.is_active ? 'Disable' : 'Activate'}</button></td>
+          </tr>
+        `).join('')}</tbody>
+      `;
+    }
+
+    async function toggleCust(id) {
+      try { const r = await api(`/api/admin/customers/${id}/toggle/`, { method: 'POST' }); toast(r.message, 'success'); loadAdminCustomers(); }
+      catch (err) { toast(err.message, 'error'); }
+    }
+
+    async function loadLowStock() {
+      const res = await api('/api/admin/low-stock/');
+      const list = res.products || [];
+      document.getElementById('admin-lowstock-table').innerHTML = list.length
+        ? `<thead><tr><th>Product</th><th>SKU</th><th>Current Stock</th><th>Quick Restock</th></tr></thead>
+           <tbody>${list.map((p) => `<tr><td><strong>${esc(p.name)}</strong></td><td><code>${esc(p.sku)}</code></td><td><span class="tag tag-low">${p.stock} left</span></td><td><button class="btn btn-violet btn-sm" onclick="quickRestock(${p.id}, ${p.stock + 20})">+20 Units</button></td></tr>`).join('')}</tbody>`
+        : `<tbody><tr><td style="text-align:center;padding:32px;color:var(--success);font-weight:600;">✓ All products are comfortably stocked!</td></tr></tbody>`;
+    }
+
+    async function quickRestock(id, newStock) {
+      try { await api(`/api/admin/products/${id}/`, { method: 'PATCH', body: JSON.stringify({ stock: newStock }) }); toast('Stock replenished!', 'success'); loadLowStock(); }
+      catch (err) { toast(err.message, 'error'); }
+    }
+
+    async function loadCouponsAndMeta() {
+      await ensureMeta();
+      const res = await api('/api/admin/coupons/');
+      const coupons = Array.isArray(res) ? res : (res.results || []);
+      document.getElementById('admin-coupons-table').innerHTML = `
+        <thead><tr><th>Code</th><th>Discount</th><th>Min Purchase</th><th>Used</th><th>Action</th></tr></thead>
+        <tbody>${coupons.map((c) => `<tr><td><code><strong>${esc(c.code)}</strong></code></td><td>${c.discount_type === 'percent' ? c.discount_value + '%' : money(c.discount_value)}</td><td class="tabular">${money(c.min_purchase)}</td><td>${c.used_count}</td><td><button class="btn btn-danger btn-sm" onclick="delCoupon(${c.id})">Delete</button></td></tr>`).join('')}</tbody>
+      `;
+      document.getElementById('admin-cats-list').innerHTML = adminCats.map((c) => `<span class="tag tag-new" style="margin:4px;">${esc(c.name)} (${c.product_count})</span>`).join('');
+      document.getElementById('admin-brands-list').innerHTML = adminBrands.map((b) => `<span class="tag tag-trend" style="margin:4px;">${esc(b.name)} (${b.product_count})</span>`).join('');
+    }
+
+    async function delCoupon(id) {
+      await api(`/api/admin/coupons/${id}/`, { method: 'DELETE' });
+      toast('Coupon removed.'); loadCouponsAndMeta();
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initNovaShell('admin');
+      if (!window.NM.user || !window.NM.user.is_admin) {
+        document.getElementById('admin-guard').classList.remove('hidden');
+        return;
+      }
+      document.getElementById('admin-shell').classList.remove('hidden');
+      initIcons();
+
+      document.querySelectorAll('.admin-nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchSec(btn.dataset.sec));
+      });
+
+      document.getElementById('product-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('pm-id').value;
+        const fd = new FormData();
+        fd.append('name', document.getElementById('pm-name').value);
+        fd.append('sku', document.getElementById('pm-sku').value);
+        fd.append('category', document.getElementById('pm-cat').value);
+        fd.append('brand', document.getElementById('pm-brand').value);
+        fd.append('price', document.getElementById('pm-price').value);
+        fd.append('discount_percent', document.getElementById('pm-disc').value || '0');
+        fd.append('stock', document.getElementById('pm-stock').value);
+        fd.append('short_description', document.getElementById('pm-short').value);
+        fd.append('description', document.getElementById('pm-desc').value);
+        fd.append('primary_image_url', document.getElementById('pm-url').value);
+        fd.append('is_featured', document.getElementById('pm-feat').checked);
+        fd.append('is_trending', document.getElementById('pm-trend').checked);
+        fd.append('is_new_arrival', document.getElementById('pm-new').checked);
+        const file = document.getElementById('pm-file').files[0];
+        if (file) fd.append('primary_image', file);
+
+        try {
+          await api(id ? `/api/admin/products/${id}/` : '/api/admin/products/', {
+            method: id ? 'PATCH' : 'POST',
+            body: fd,
+          });
+          document.getElementById('product-modal').classList.remove('open');
+          toast(id ? 'Product updated!' : 'Product created!', 'success');
+          loadAdminProducts();
+        } catch (err) { toast(err.message, 'error'); }
+      });
+
+      document.getElementById('coupon-create-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const days = Number(document.getElementById('cp-days').value) || 30;
+        const validUntil = new Date(Date.now() + days * 86400000).toISOString();
+        try {
+          await api('/api/admin/coupons/', {
+            method: 'POST',
+            body: JSON.stringify({
+              code: document.getElementById('cp-code').value.toUpperCase(),
+              discount_type: document.getElementById('cp-type').value,
+              discount_value: document.getElementById('cp-val').value,
+              min_purchase: document.getElementById('cp-min').value || 0,
+              valid_until: validUntil,
+              description: 'Admin promotional coupon',
+              is_active: true,
+            }),
+          });
+          e.target.reset(); toast('Coupon created!', 'success'); loadCouponsAndMeta();
+        } catch (err) { toast(err.message, 'error'); }
+      });
+
+      document.getElementById('cat-create-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try { await api('/api/admin/categories/', { method: 'POST', body: JSON.stringify({ name: document.getElementById('new-cat-name').value }) }); e.target.reset(); toast('Category added!', 'success'); loadCouponsAndMeta(); }
+        catch (err) { toast(err.message, 'error'); }
+      });
+
+      document.getElementById('brand-create-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try { await api('/api/admin/brands/', { method: 'POST', body: JSON.stringify({ name: document.getElementById('new-brand-name').value }) }); e.target.reset(); toast('Brand added!', 'success'); loadCouponsAndMeta(); }
+        catch (err) { toast(err.message, 'error'); }
+      });
+
+      loadOverview();
+    });
+  </script>
+</body>
+</html>

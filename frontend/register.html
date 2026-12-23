@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account — NOVAMART</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body>
+  <div id="header-mount"></div>
+
+  <main class="container" style="padding:48px 24px 72px;display:flex;justify-content:center;">
+    <div class="card" style="width:min(520px,100%);padding:36px;">
+      <div class="kicker">Join NOVAMART</div>
+      <h1 style="font-family:var(--font-display);font-size:1.9rem;font-weight:800;margin-bottom:6px;">Create your account</h1>
+      <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:22px;">Get personalized smart picks, saved wishlists, and code <strong>NOVA10</strong> for 10% off.</p>
+
+      <div id="reg-err" class="alert alert-error hidden"></div>
+
+      <form id="reg-form">
+        <div class="grid-2">
+          <div class="form-group"><label>First Name</label><input type="text" id="r-first" class="input" required></div>
+          <div class="form-group"><label>Last Name</label><input type="text" id="r-last" class="input"></div>
+        </div>
+        <div class="form-group"><label>Email Address</label><input type="email" id="r-email" class="input" required placeholder="you@example.com"></div>
+        <div class="form-group"><label>Phone Number (optional)</label><input type="tel" id="r-phone" class="input" placeholder="+91 98400 12345"></div>
+        <div class="form-group"><label>Password (min 6 characters)</label><input type="password" id="r-pw" class="input" minlength="6" required></div>
+        <button type="submit" class="btn btn-violet btn-lg btn-block">Create Account →</button>
+      </form>
+
+      <p style="text-align:center;font-size:0.88rem;color:var(--text-muted);margin-top:20px;">
+        Already have an account? <a href="/login.html" style="color:var(--violet);font-weight:700;">Sign in</a>
+      </p>
+    </div>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initNovaShell('');
+      document.getElementById('reg-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('reg-err');
+        errEl.classList.add('hidden');
+        try {
+          const res = await api('/api/auth/register/', {
+            method: 'POST',
+            body: JSON.stringify({
+              first_name: document.getElementById('r-first').value,
+              last_name: document.getElementById('r-last').value,
+              email: document.getElementById('r-email').value,
+              phone: document.getElementById('r-phone').value,
+              password: document.getElementById('r-pw').value,
+            }),
+          });
+          toast(res.message, 'success');
+          window.location.href = '/profile.html';
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.classList.remove('hidden');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

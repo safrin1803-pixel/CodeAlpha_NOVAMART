@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compare Products — NOVAMART</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body>
+  <div id="header-mount"></div>
+
+  <main class="container" style="padding:28px 24px 64px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:24px;">
+      <div><div class="kicker">Side-by-Side</div><h1 class="section-title">Product Comparison</h1></div>
+      <div style="display:flex;gap:10px;">
+        <a href="/products.html" class="btn btn-outline btn-sm">+ Add More Items</a>
+        <button type="button" class="btn btn-danger btn-sm" onclick="setCompareIds([]);loadCompare();">Clear All</button>
+      </div>
+    </div>
+    <div class="card table-wrap" id="cmp-mount"></div>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script>
+    async function loadCompare() {
+      const ids = new URLSearchParams(window.location.search).get('ids') || getCompareIds().join(',');
+      const res = await api(`/api/products/compare/${ids ? '?ids=' + encodeURIComponent(ids) : ''}`);
+      const prods = res.products || [];
+      const specKeys = res.spec_keys || [];
+      const mount = document.getElementById('cmp-mount');
+
+      if (!prods.length) {
+        mount.innerHTML = `<div class="empty-state"><h3>Select products to compare</h3><a href="/products.html" class="btn btn-violet" style="margin-top:12px;">Browse Catalog</a></div>`;
+        return;
+      }
+
+      const headCols = prods.map((p) => `
+        <th style="min-width:220px;background:#fff;text-transform:none;letter-spacing:0;">
+          <img src="${esc(mediaUrl(p.image_url))}" style="width:120px;height:120px;border-radius:12px;object-fit:cover;margin-bottom:10px;">
+          <a href="/product-details.html?slug=${encodeURIComponent(p.slug)}" style="display:block;font-size:0.96rem;font-weight:700;color:var(--navy);margin-bottom:6px;">${esc(p.name)}</a>
+          <button type="button" class="btn btn-violet btn-sm" onclick="quickAddToCart(${p.id}, this)">${window.NM.user ? 'Add to Cart' : 'Sign in to Add'}</button>
+        </th>
+      `).join('');
+
+      const rows = [
+        ['Price', prods.map((p) => `<strong class="tabular" style="font-size:1.05rem;">${money(p.effective_price)}</strong>${p.discount_percent ? ` <span class="tag tag-sale">-${p.discount_percent}%</span>` : ''}`)],
+        ['Brand', prods.map((p) => esc(p.brand_name))],
+        ['Category', prods.map((p) => esc(p.category_name))],
+        ['Rating', prods.map((p) => `<span style="color:#F59E0B;">★</span> <strong>${Number(p.rating).toFixed(1)}</strong> (${p.review_count})`)],
+        ['Availability', prods.map((p) => p.stock > 0 ? `<span class="tag tag-stock">${p.stock} in stock</span>` : `<span class="tag tag-low">Out of stock</span>`)],
+        ['Key Features', prods.map((p) => (p.features || []).map((f) => `<div style="font-size:0.8rem;margin-bottom:4px;">✓ ${esc(f)}</div>`).join('') || '—')],
+        ...specKeys.map((k) => [k, prods.map((p) => esc((p.specifications || {})[k] || '—'))]),
+      ];
+
+      mount.innerHTML = `
+        <table class="data-table">
+          <thead><tr><th style="width:180px;">Attribute</th>${headCols}</tr></thead>
+          <tbody>
+            ${rows.map(([label, cells]) => `<tr><td><strong>${esc(label)}</strong></td>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+    document.addEventListener('DOMContentLoaded', async () => { await initNovaShell('compare'); loadCompare(); });
+  </script>
+</body>
+</html>

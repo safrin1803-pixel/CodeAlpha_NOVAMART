@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NOVAMART — Next-Generation Smart E-Commerce</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body>
+  <div id="header-mount"></div>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero-wrap">
+      <div class="container">
+        <div class="hero">
+          <img src="/media/products/hero-novamart.jpg" alt="NOVAMART curated technology" class="hero-img">
+          <div class="hero-overlay"></div>
+          <div class="hero-content">
+            <div class="eyebrow">2026 Collection</div>
+            <h1>Everyday tech, built with <span>quiet precision</span>.</h1>
+            <p>Explore 32+ curated pieces across Audio, Workspace, Lighting, Carry, Wearables, Smart Home, Computing, and Lifestyle — with fast nationwide shipping and 30-day returns.</p>
+            <div class="hero-cta">
+              <a href="/products.html" class="btn btn-violet btn-lg">Explore Marketplace →</a>
+              <a href="/products.html?on_sale=1" class="btn btn-outline btn-lg" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.3);color:#fff;">View Flash Offers</a>
+            </div>
+            <div class="hero-metrics">
+              <div><strong>8</strong><span>Curated Categories</span></div>
+              <div><strong>32+</strong><span>Verified Products</span></div>
+              <div><strong>4.8 ★</strong><span>Customer Rating</span></div>
+            </div>
+          </div>
+          <div class="hero-side" id="hero-side-cards"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Featured Categories -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="kicker">Browse Departments</div>
+            <h2 class="section-title">Featured Categories</h2>
+          </div>
+          <a href="/products.html" class="btn btn-outline btn-sm">View All Products →</a>
+        </div>
+        <div class="cat-grid" id="home-categories">
+          <div class="skeleton" style="height:92px;"></div>
+          <div class="skeleton" style="height:92px;"></div>
+          <div class="skeleton" style="height:92px;"></div>
+          <div class="skeleton" style="height:92px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trending Products -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="kicker">What's Moving Fast</div>
+            <h2 class="section-title">Trending Now</h2>
+          </div>
+          <a href="/products.html?sort=bestsellers" class="btn btn-outline btn-sm">See Best Sellers →</a>
+        </div>
+        <div class="product-grid" id="home-trending"></div>
+      </div>
+    </section>
+
+    <!-- Promotional Banner -->
+    <section class="section">
+      <div class="container">
+        <div class="promo-banner">
+          <div>
+            <div class="eyebrow" style="margin-bottom:12px;">Seasonal Offers</div>
+            <h2>Save up to 15% on flagship bundles.</h2>
+            <p>Apply coupon code <strong>TECH15</strong> on orders above ₹10,000, or <strong>NOVA10</strong> for instant 10% off your first purchase. Free express delivery automatically unlocked above ₹2,999.</p>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-end;">
+            <button type="button" class="coupon-pill" onclick="navigator.clipboard?.writeText('TECH15');toast('Copied TECH15 to clipboard!','success');">
+              <span>TECH15</span><i data-lucide="copy" style="width:16px;height:16px;"></i>
+            </button>
+            <a href="/products.html?on_sale=1" class="btn btn-outline" style="background:#fff;border:none;color:var(--navy);">Shop Special Offers →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Best Sellers -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="kicker">Community Favorites</div>
+            <h2 class="section-title">Best Sellers</h2>
+          </div>
+          <a href="/products.html?sort=rating" class="btn btn-outline btn-sm">Top Rated →</a>
+        </div>
+        <div class="product-grid" id="home-bestsellers"></div>
+      </div>
+    </section>
+
+    <!-- New Arrivals -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="kicker">Just Landed</div>
+            <h2 class="section-title">New Arrivals</h2>
+          </div>
+          <a href="/products.html?sort=newest" class="btn btn-outline btn-sm">Explore New →</a>
+        </div>
+        <div class="product-grid" id="home-new"></div>
+      </div>
+    </section>
+
+    <!-- Personalized Recommendations -->
+    <section class="section" style="background:#fff;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="kicker">For You</div>
+            <h2 class="section-title">Picked for You</h2>
+          </div>
+          <p class="section-sub">Updated automatically from categories you browse, save, and order.</p>
+        </div>
+        <div class="product-grid" id="home-recommended"></div>
+      </div>
+    </section>
+
+    <!-- Newsletter -->
+    <section class="section">
+      <div class="container">
+        <div class="card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:24px;padding:36px 40px;">
+          <div>
+            <div class="kicker">Newsletter</div>
+            <h3 style="font-family:var(--font-display);font-size:1.5rem;font-weight:800;margin-bottom:4px;">Join the NOVAMART list.</h3>
+            <p style="color:var(--text-muted);font-size:0.9rem;">Occasional updates on restocks, new releases, and seasonal discount codes.</p>
+          </div>
+          <form id="newsletter-form" style="display:flex;gap:10px;flex:1;max-width:440px;">
+            <input type="email" id="newsletter-email" class="input" placeholder="you@example.com" required style="border-radius:var(--radius-pill);">
+            <button type="submit" class="btn btn-primary">Subscribe</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initNovaShell('home');
+
+      try {
+        const [catRes, trendRes, bestRes, newRes, recRes] = await Promise.all([
+          api('/api/categories/'),
+          api('/api/products/?trending=1&page_size=4'),
+          api('/api/products/?sort=bestsellers&page_size=4'),
+          api('/api/products/?new_arrival=1&page_size=4'),
+          api('/api/recommendations/'),
+        ]);
+
+        document.getElementById('home-categories').innerHTML = (catRes.categories || []).map((c) => `
+          <a href="/products.html?category=${encodeURIComponent(c.slug)}" class="cat-card">
+            <img src="${esc(mediaUrl(c.image_url))}" alt="${esc(c.name)}">
+            <div>
+              <h3>${esc(c.name)}</h3>
+              <span>${c.product_count} products</span>
+            </div>
+          </a>
+        `).join('');
+
+        const trends = trendRes.results || [];
+        document.getElementById('home-trending').innerHTML = trends.map(buildProductCard).join('');
+        document.getElementById('hero-side-cards').innerHTML = trends.slice(0, 2).map((p) => `
+          <a href="/product-details.html?slug=${encodeURIComponent(p.slug)}" class="hero-mini-card">
+            <img src="${esc(mediaUrl(p.image_url))}" alt="${esc(p.name)}">
+            <div>
+              <small>${p.discount_percent ? `Save ${p.discount_percent}%` : 'Trending'}</small>
+              <h4>${esc(p.name)}</h4>
+              <span class="tabular">${money(p.effective_price)}</span>
+            </div>
+          </a>
+        `).join('');
+
+        document.getElementById('home-bestsellers').innerHTML = (bestRes.results || []).map(buildProductCard).join('');
+        document.getElementById('home-new').innerHTML = (newRes.results || []).map(buildProductCard).join('');
+        document.getElementById('home-recommended').innerHTML = (recRes.recommended || []).slice(0, 4).map(buildProductCard).join('');
+        initIcons();
+      } catch (err) {
+        toast('Failed to load storefront data: ' + err.message, 'error');
+      }
+
+      document.getElementById('newsletter-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newsletter-email');
+        try {
+          const res = await api('/api/newsletter/', { method: 'POST', body: JSON.stringify({ email: input.value }) });
+          toast(res.message, 'success');
+          input.value = '';
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

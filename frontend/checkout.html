@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout — NOVAMART</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body>
+  <div id="header-mount"></div>
+
+  <main class="container" style="padding:28px 24px 64px;">
+    <div style="margin-bottom:24px;">
+      <div class="kicker">Secure Checkout</div>
+      <h1 class="section-title">Complete Your Order</h1>
+    </div>
+
+    <div id="checkout-mount"></div>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script>
+    let savedAddresses = [];
+    let selectedAddrId = null;
+
+    function renderConfirmation(order) {
+      const pmt = order.payment || {};
+      document.getElementById('checkout-mount').innerHTML = `
+        <div class="card" style="max-width:720px;margin:0 auto;text-align:center;padding:44px 32px;">
+          <div style="width:64px;height:64px;border-radius:50%;background:var(--success-soft);color:var(--success);display:inline-flex;align-items:center;justify-content:center;font-size:1.8rem;margin-bottom:16px;">✓</div>
+          <div class="kicker">Order Confirmed</div>
+          <h2 style="font-family:var(--font-display);font-size:2rem;font-weight:800;margin-bottom:8px;">Thank you for shopping with NOVAMART!</h2>
+          <p style="color:var(--text-muted);margin-bottom:14px;">Order Number: <strong style="color:var(--navy);">${esc(order.order_number)}</strong> · Tracking: <strong>${esc(order.tracking_number)}</strong></p>
+          ${pmt.is_sandbox ? `<div class="alert alert-warn" style="text-align:left;"><strong>Sandbox Test Payment Notice:</strong> Ref <code>${esc(pmt.transaction_ref)}</code> — This is a test authorization only. No real card or bank charge was made.</div>` : ''}
+          <div style="text-align:left;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:18px;margin:20px 0;">
+            ${(order.items || []).map((i) => `<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:0.9rem;"><span>${i.quantity}× ${esc(i.product_name)} (${esc(i.variant)})</span><strong class="tabular">${money(i.line_total)}</strong></div>`).join('')}
+            <div style="border-top:1px solid var(--border);margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;font-size:1.1rem;font-weight:800;"><span>Total</span><span class="tabular">${money(order.total_amount)}</span></div>
+          </div>
+          <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+            <a href="/orders.html" class="btn btn-violet">Track My Orders</a>
+            <a href="/products.html" class="btn btn-outline">Continue Shopping</a>
+          </div>
+        </div>
+      `;
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initNovaShell('cart');
+      const mount = document.getElementById('checkout-mount');
+      const cart = window.NM.cart;
+
+      if (!cart.items || !cart.items.length) {
+        mount.innerHTML = `<div class="card empty-state"><h3>Your cart is empty</h3><a href="/products.html" class="btn btn-primary" style="margin-top:14px;">Browse Products</a></div>`;
+        return;
+      }
+
+      if (!window.NM.user) {
+        mount.innerHTML = `<div class="card empty-state"><h3>Sign in to complete checkout</h3><p style="margin-bottom:18px;">Your shopping cart is safely preserved and will merge when you log in.</p><a href="/login.html?next=/checkout.html" class="btn btn-violet btn-lg">Sign In / Register →</a></div>`;
+        return;
+      }
+
+      try {
+        const res = await api('/api/addresses/');
+        savedAddresses = Array.isArray(res) ? res : (res.results || []);
+        const def = savedAddresses.find((a) => a.is_default) || savedAddresses[0];
+        if (def) selectedAddrId = def.id;
+      } catch {}
+
+      const addrHtml = savedAddresses.length
+        ? `<div style="display:grid;gap:10px;margin-bottom:18px;">${savedAddresses.map((a) => `
+            <label style="display:flex;gap:12px;padding:12px;border:1.5px solid ${a.id === selectedAddrId ? 'var(--violet)' : 'var(--border)'};border-radius:12px;cursor:pointer;">
+              <input type="radio" name="saved_addr" value="${a.id}" ${a.id === selectedAddrId ? 'checked' : ''} onchange="selectedAddrId=${a.id};document.getElementById('new-addr-fields').classList.add('hidden');">
+              <div style="font-size:0.86rem;">
+                <strong>${esc(a.full_name)}</strong> <span class="tag tag-new" style="margin-left:6px;">${esc(a.label)}</span><br>
+                ${esc(a.street_address)} ${esc(a.apartment)}, ${esc(a.city)}, ${esc(a.state)} ${esc(a.postal_code)}<br>
+                <span style="color:var(--text-muted);">${esc(a.phone)}</span>
+              </div>
+            </label>
+          `).join('')}
+          <label style="display:flex;gap:8px;align-items:center;font-size:0.86rem;font-weight:600;color:var(--violet);cursor:pointer;">
+            <input type="radio" name="saved_addr" value="" onchange="selectedAddrId=null;document.getElementById('new-addr-fields').classList.remove('hidden');"> + Ship to a different address
+          </label></div>`
+        : '';
+
+      mount.innerHTML = `
+        <form id="co-form" style="display:grid;grid-template-columns:1.35fr 0.85fr;gap:28px;align-items:start;">
+          <div style="display:flex;flex-direction:column;gap:20px;">
+            <div class="card">
+              <h3 style="margin-bottom:16px;">1. Delivery Address</h3>
+              ${addrHtml}
+              <div id="new-addr-fields" class="${savedAddresses.length ? 'hidden' : ''}">
+                <div class="grid-2">
+                  <div class="form-group"><label>Full Name</label><input id="sh-name" class="input" value="${esc(window.NM.user.full_name || '')}"></div>
+                  <div class="form-group"><label>Phone</label><input id="sh-phone" class="input" placeholder="+91 98400 12345"></div>
+                </div>
+                <div class="form-group"><label>Street Address</label><input id="sh-street" class="input" placeholder="House / Flat, Street, Landmark"></div>
+                <div class="grid-3">
+                  <div class="form-group"><label>City</label><input id="sh-city" class="input"></div>
+                  <div class="form-group"><label>State</label><input id="sh-state" class="input"></div>
+                  <div class="form-group"><label>Postal Code</label><input id="sh-zip" class="input"></div>
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom:0;"><label>Order Note (optional)</label><input id="sh-note" class="input" placeholder="Delivery instructions..."></div>
+            </div>
+
+            <div class="card">
+              <h3 style="margin-bottom:14px;">2. Payment Method</h3>
+              <div class="alert alert-info" style="font-size:0.8rem;">Online payment options below operate in <strong>Sandbox Test Mode</strong> only and never charge a real card or bank account.</div>
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                <label style="display:flex;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px;cursor:pointer;">
+                  <input type="radio" name="pmethod" value="cod" checked>
+                  <div><strong>Cash on Delivery (COD)</strong><div style="font-size:0.78rem;color:var(--text-muted);">Pay in cash or UPI when your order arrives.</div></div>
+                </label>
+                <label style="display:flex;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px;cursor:pointer;">
+                  <input type="radio" name="pmethod" value="sandbox_card">
+                  <div><strong>Sandbox Online Payment (Test Only)</strong><div style="font-size:0.78rem;color:var(--text-muted);">Creates a clearly labelled sandbox authorization record.</div></div>
+                </label>
+                <label style="display:flex;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px;cursor:pointer;">
+                  <input type="radio" name="pmethod" value="sandbox_upi">
+                  <div><strong>Sandbox UPI (Test Only)</strong><div style="font-size:0.78rem;color:var(--text-muted);">Integration-ready UPI sandbox test flow.</div></div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <aside class="card" style="position:sticky;top:96px;">
+            <h3 style="margin-bottom:14px;">Order Summary</h3>
+            <div style="max-height:240px;overflow-y:auto;margin-bottom:14px;">
+              ${cart.items.map((it) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.84rem;"><span>${it.quantity}× ${esc(it.name)}</span><strong class="tabular">${money(it.line_total)}</strong></div>`).join('')}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;font-size:0.9rem;">
+              <div style="display:flex;justify-content:space-between;"><span>Subtotal</span><span class="tabular">${money(cart.subtotal)}</span></div>
+              ${Number(cart.discount_amount) > 0 ? `<div style="display:flex;justify-content:space-between;color:var(--success);font-weight:600;"><span>Coupon (${esc(cart.coupon?.code)})</span><span class="tabular">−${money(cart.discount_amount)}</span></div>` : ''}
+              <div style="display:flex;justify-content:space-between;"><span>Delivery</span><span class="tabular">${Number(cart.delivery_charge) === 0 ? 'Free' : money(cart.delivery_charge)}</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:1.18rem;font-weight:800;border-top:1px solid var(--border);padding-top:12px;margin-top:4px;"><span>Final Total</span><span class="tabular">${money(cart.total_amount)}</span></div>
+            </div>
+            <button type="submit" id="place-btn" class="btn btn-violet btn-lg btn-block" style="margin-top:18px;">Place Order · ${money(cart.total_amount)}</button>
+          </aside>
+        </form>
+      `;
+
+      document.getElementById('co-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('place-btn');
+        btn.disabled = true; btn.textContent = 'Processing Order…';
+        const pm = document.querySelector('input[name="pmethod"]:checked').value;
+        const payload = {
+          payment_method: pm,
+          customer_note: document.getElementById('sh-note').value,
+        };
+        if (selectedAddrId) {
+          payload.address_id = selectedAddrId;
+        } else {
+          payload.shipping_name = document.getElementById('sh-name').value;
+          payload.shipping_phone = document.getElementById('sh-phone').value;
+          payload.shipping_street = document.getElementById('sh-street').value;
+          payload.shipping_city = document.getElementById('sh-city').value;
+          payload.shipping_state = document.getElementById('sh-state').value;
+          payload.shipping_postal_code = document.getElementById('sh-zip').value;
+        }
+        try {
+          const res = await api('/api/orders/create/', { method: 'POST', body: JSON.stringify(payload) });
+          window.NM.cart = res.cart;
+          syncNavBadges();
+          toast(res.message, 'success');
+          renderConfirmation(res.order);
+        } catch (err) {
+          toast(err.message, 'error');
+          btn.disabled = false; btn.textContent = `Place Order · ${money(cart.total_amount)}`;
+        }
+      });
+    });
+  </script>
+</body>
+</html>

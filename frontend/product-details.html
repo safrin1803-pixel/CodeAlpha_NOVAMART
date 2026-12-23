@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Product Details — NOVAMART</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body>
+  <div id="header-mount"></div>
+
+  <main class="container" style="padding:24px 24px 64px;">
+    <div id="pdp-breadcrumb" style="font-size:0.84rem;color:var(--text-muted);margin-bottom:20px;"></div>
+    <div id="pdp-content"><div class="skeleton" style="height:460px;"></div></div>
+
+    <section id="pdp-details-tabs" class="card hidden" style="margin-top:36px;">
+      <div style="display:flex;gap:24px;border-bottom:1px solid var(--border);margin-bottom:24px;flex-wrap:wrap;">
+        <button class="btn btn-ghost tab-trig active" data-tab="specs" style="border-radius:0;border-bottom:2px solid var(--violet);color:var(--violet);">Specifications &amp; Features</button>
+        <button class="btn btn-ghost tab-trig" data-tab="reviews" style="border-radius:0;">Customer Reviews (<span id="rev-cnt">0</span>)</button>
+      </div>
+      <div id="tab-specs"></div>
+      <div id="tab-reviews" class="hidden"></div>
+    </section>
+
+    <section id="related-wrap" class="section hidden">
+      <div class="section-head">
+        <div>
+          <div class="kicker">Frequently Paired</div>
+          <h2 class="section-title">Related Products</h2>
+        </div>
+      </div>
+      <div class="product-grid" id="related-grid"></div>
+    </section>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script>
+    let currentProduct = null;
+    let chosenVariant = 'Standard';
+    let chosenQty = 1;
+
+    async function togglePdpWish(productId, btn) {
+      await handleWishlistToggle(productId, btn);
+      if (btn && window.NM.user) {
+        btn.textContent = window.NM.wishlistIds.has(productId) ? '♥ Saved in Wishlist' : '♥ Save to Wishlist';
+      }
+    }
+
+    async function loadReviews(productId) {
+      const container = document.getElementById('tab-reviews');
+      const res = await api(`/api/reviews/${productId}/`);
+      const reviews = res.reviews || [];
+      document.getElementById('rev-cnt').textContent = reviews.length;
+
+      const listHtml = reviews.length
+        ? reviews.map((r) => `
+          <div style="padding:16px 0;border-bottom:1px solid var(--border);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div>
+                <strong>${esc(r.author_name)}</strong>
+                ${r.is_verified_purchase ? `<span class="tag tag-verified" style="margin-left:8px;">✓ Verified Purchase</span>` : ''}
+              </div>
+              <span style="font-size:0.78rem;color:var(--text-muted);">${fmtDate(r.created_at)}</span>
+            </div>
+            <div style="color:#F59E0B;margin:4px 0;">${stars(r.rating)}</div>
+            <h4 style="font-size:0.94rem;margin-bottom:4px;">${esc(r.title)}</h4>
+            <p style="font-size:0.88rem;color:var(--text-secondary);">${esc(r.comment)}</p>
+          </div>
+        `).join('')
+        : `<p style="color:var(--text-muted);">No reviews yet. Be the first to share your thoughts!</p>`;
+
+      container.innerHTML = `
+        <div class="grid-2" style="gap:36px;align-items:start;">
+          <div>${listHtml}</div>
+          <div style="background:var(--surface);padding:22px;border-radius:16px;">
+            <h3 style="font-size:1.05rem;margin-bottom:6px;">Write a Review</h3>
+            <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:16px;">${window.NM.user ? 'Verified purchases automatically receive a badge.' : 'Please sign in to submit a review.'}</p>
+            <form id="rev-form">
+              <div class="form-group">
+                <label>Rating</label>
+                <select id="rv-rating" class="input"><option value="5">5 ★ — Outstanding</option><option value="4">4 ★ — Great</option><option value="3">3 ★ — Good</option><option value="2">2 ★ — Fair</option><option value="1">1 ★ — Poor</option></select>
+              </div>
+              <div class="form-group">
+                <label>Headline</label>
+                <input type="text" id="rv-title" class="input" placeholder="Summarize your experience" required>
+              </div>
+              <div class="form-group">
+                <label>Review</label>
+                <textarea id="rv-comment" class="input" placeholder="Tell other shoppers what you liked..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block" ${window.NM.user ? '' : 'disabled'}>Publish Review</button>
+            </form>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('rev-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const r = await api(`/api/reviews/${productId}/create/`, {
+            method: 'POST',
+            body: JSON.stringify({
+              rating: Number(document.getElementById('rv-rating').value),
+              title: document.getElementById('rv-title').value,
+              comment: document.getElementById('rv-comment').value,
+            }),
+          });
+          toast(r.message, 'success');
+          loadReviews(productId);
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initNovaShell('products');
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get('slug') || params.get('id');
+      if (!id) { window.location.href = '/products.html'; return; }
+
+      try {
+        const res = await api(`/api/products/${encodeURIComponent(id)}/`);
+        const p = res.product;
+        currentProduct = p;
+        document.title = `${p.name} — NOVAMART`;
+        chosenVariant = (p.variants?.[0]?.name) || 'Standard';
+
+        document.getElementById('pdp-breadcrumb').innerHTML = `
+          <a href="/index.html">Home</a> / <a href="/products.html?category=${encodeURIComponent(p.category_slug)}">${esc(p.category_name)}</a> / <strong style="color:var(--navy);">${esc(p.name)}</strong>
+        `;
+
+        const variantsHtml = (p.variants || []).map((v, i) => `
+          <button type="button" class="btn btn-sm ${i === 0 ? 'btn-primary' : 'btn-outline'} var-btn" data-var="${esc(v.name)}">
+            ${v.hex ? `<span style="width:12px;height:12px;border-radius:50%;background:${esc(v.hex)};border:1px solid rgba(255,255,255,0.5);"></span>` : ''}
+            ${esc(v.name)}
+          </button>
+        `).join('');
+
+        const galleryThumbs = (p.gallery && p.gallery.length > 1)
+          ? `<div style="display:flex;gap:10px;margin-top:12px;">${p.gallery.map((g) => `<img src="${esc(mediaUrl(g.url))}" onclick="document.getElementById('main-pdp-img').src='${esc(mediaUrl(g.url))}'" style="width:72px;height:72px;border-radius:10px;object-fit:cover;cursor:pointer;border:1px solid var(--border);">`).join('')}</div>`
+          : '';
+
+        const stockTag = p.stock === 0
+          ? `<span class="tag tag-low">Out of Stock</span>`
+          : (p.stock <= p.low_stock_threshold
+              ? `<span class="tag tag-low">Low Stock — Only ${p.stock} left</span>`
+              : `<span class="tag tag-stock">In Stock (${p.stock} available)</span>`);
+
+        document.getElementById('pdp-content').innerHTML = `
+          <div class="grid-2" style="gap:44px;align-items:start;">
+            <div>
+              <div style="border-radius:20px;overflow:hidden;border:1px solid var(--border);background:var(--surface);aspect-ratio:1/1;">
+                <img id="main-pdp-img" src="${esc(mediaUrl(p.image_url))}" alt="${esc(p.name)}" style="width:100%;height:100%;object-fit:cover;">
+              </div>
+              ${galleryThumbs}
+            </div>
+            <div class="card" style="padding:32px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <span class="p-brand">${esc(p.brand_name)} · ${esc(p.category_name)}</span>
+                <span style="font-size:0.78rem;color:var(--text-muted);">SKU: ${esc(p.sku)}</span>
+              </div>
+              <h1 style="font-family:var(--font-display);font-size:clamp(1.7rem,2.8vw,2.3rem);font-weight:800;line-height:1.15;margin-bottom:10px;">${esc(p.name)}</h1>
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+                <span style="color:#F59E0B;">${stars(p.rating)}</span>
+                <strong>${Number(p.rating).toFixed(1)}</strong>
+                <span style="font-size:0.84rem;color:var(--text-muted);">(${p.review_count} reviews · ${p.sold_count} sold)</span>
+              </div>
+              <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:14px;" class="tabular">
+                <span style="font-size:2rem;font-weight:800;color:var(--navy);">${money(p.effective_price)}</span>
+                ${p.discount_percent > 0 ? `<span style="font-size:1.1rem;color:var(--text-muted);text-decoration:line-through;">${money(p.price)}</span><span class="tag tag-sale">Save ${p.discount_percent}%</span>` : ''}
+              </div>
+              <div style="margin-bottom:16px;">${stockTag}</div>
+              <p style="color:var(--text-secondary);font-size:0.95rem;margin-bottom:20px;line-height:1.65;">${esc(p.description)}</p>
+
+              ${variantsHtml ? `<div style="margin-bottom:20px;"><div class="filter-title">Select Variant</div><div style="display:flex;flex-wrap:wrap;gap:8px;">${variantsHtml}</div></div>` : ''}
+
+              <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;flex-wrap:wrap;">
+                <div class="qty-box" style="height:46px;">
+                  <button type="button" id="pdp-dec">−</button>
+                  <span id="pdp-qty">1</span>
+                  <button type="button" id="pdp-inc">+</button>
+                </div>
+                <button type="button" class="btn btn-violet btn-lg" style="flex:1;" id="pdp-add-cart" ${p.stock <= 0 ? 'disabled' : ''}>${p.stock <= 0 ? 'Out of Stock' : (window.NM.user ? 'Add to Cart' : 'Sign in to Add to Cart')}</button>
+              </div>
+              <div style="display:flex;gap:10px;">
+                <button type="button" class="btn btn-outline" style="flex:1;" id="pdp-wish" onclick="togglePdpWish(${p.id}, this)">${window.NM.wishlistIds.has(p.id) ? '♥ Saved in Wishlist' : '♥ Save to Wishlist'}</button>
+                <button type="button" class="btn btn-outline" style="flex:1;" data-compare-id="${p.id}" onclick="toggleCompare(${p.id})">⇄ Compare</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.querySelectorAll('.var-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.var-btn').forEach((b) => { b.className = 'btn btn-sm btn-outline var-btn'; });
+            btn.className = 'btn btn-sm btn-primary var-btn';
+            chosenVariant = btn.dataset.var;
+          });
+        });
+
+        document.getElementById('pdp-dec').addEventListener('click', () => { chosenQty = Math.max(1, chosenQty - 1); document.getElementById('pdp-qty').textContent = chosenQty; });
+        document.getElementById('pdp-inc').addEventListener('click', () => { chosenQty = Math.min(Math.max(1, p.stock), chosenQty + 1); document.getElementById('pdp-qty').textContent = chosenQty; });
+        document.getElementById('pdp-add-cart').addEventListener('click', async () => {
+          if (!window.NM.user) {
+            toast('Please sign in to add items to your cart.', 'error');
+            const next = encodeURIComponent(window.location.pathname + window.location.search);
+            setTimeout(() => { window.location.href = `/login.html?next=${next}`; }, 700);
+            return;
+          }
+          try {
+            const c = await api('/api/cart/items/', {
+              method: 'POST',
+              body: JSON.stringify({ product_id: p.id, variant: chosenVariant, quantity: chosenQty }),
+            });
+            window.NM.cart = c.cart;
+            syncNavBadges();
+            toast(c.message, 'success');
+          } catch (err) { toast(err.message, 'error'); }
+        });
+
+        // Tabs
+        document.getElementById('pdp-details-tabs').classList.remove('hidden');
+        const specRows = Object.entries(p.specifications || {}).map(([k, v]) => `<tr><th style="width:36%;">${esc(k)}</th><td><strong>${esc(v)}</strong></td></tr>`).join('');
+        const featList = (p.features || []).map((f) => `<li style="margin-bottom:8px;">✓ ${esc(f)}</li>`).join('');
+        document.getElementById('tab-specs').innerHTML = `
+          <div class="grid-2" style="gap:32px;">
+            <div class="table-wrap"><table class="data-table">${specRows}</table></div>
+            <div><h4 style="margin-bottom:12px;">Key Highlights</h4><ul style="list-style:none;color:var(--text-secondary);font-size:0.94rem;">${featList}</ul></div>
+          </div>
+        `;
+        await loadReviews(p.id);
+
+        document.querySelectorAll('.tab-trig').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-trig').forEach((b) => { b.style.borderBottom = 'none'; b.style.color = 'var(--text-secondary)'; });
+            btn.style.borderBottom = '2px solid var(--violet)'; btn.style.color = 'var(--violet)';
+            document.getElementById('tab-specs').classList.toggle('hidden', btn.dataset.tab !== 'specs');
+            document.getElementById('tab-reviews').classList.toggle('hidden', btn.dataset.tab !== 'reviews');
+          });
+        });
+
+        if ((res.related || []).length) {
+          document.getElementById('related-wrap').classList.remove('hidden');
+          document.getElementById('related-grid').innerHTML = res.related.map(buildProductCard).join('');
+        }
+        initIcons();
+      } catch (err) {
+        document.getElementById('pdp-content').innerHTML = `<div class="card empty-state"><h3>Product not found</h3><p>${esc(err.message)}</p><a href="/products.html" class="btn btn-primary" style="margin-top:16px;">Browse Store</a></div>`;
+      }
+    });
+  </script>
+</body>
+</html>
